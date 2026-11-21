@@ -232,7 +232,7 @@ def main():
         if not isinstance(result,dict) or result.get('ok') is not True:
             raise RuntimeError('Snapshot RPC did not return ok=true')
         db.call('parsing_runs?run_id=eq.'+rid,'PATCH',dict(status='success',finished_at=datetime.now(timezone.utc).isoformat(),
-            rows_total=len(rows),rows_inserted=result.get('arrived',0)+result.get('updated_active',0),
+            rows_total=len(rows),rows_inserted=len(rows),
             duration_sec=int(time.monotonic()-started),error_message=result.get('note') or None))
         print(json.dumps({k:result.get(k) for k in ('arrived','updated_active','returned_from_pending','new_after_removed','moved_to_pending','finally_removed')},ensure_ascii=False))
         return 0
