@@ -11,7 +11,7 @@ on:
         required: true
         default: 'all'
         type: choice
-        options: [all, parsers, validator]
+        options: [all, parsers, validator, volga]
 
 jobs:
   parsers:
@@ -62,10 +62,30 @@ jobs:
           echo "GAC:     ${{ steps.gac.outcome }}"
           echo "Perxis:  ${{ steps.perxis.outcome }}"
 
+  volga:
+    name: VOLGA stock
+    runs-on: ubuntu-latest
+    if: |
+      (github.event_name == 'schedule' && github.event.schedule == '0 1 * * *') ||
+      (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all", "parsers", "volga"]'), github.event.inputs.task))
+    concurrency:
+      group: volga-stock
+      cancel-in-progress: false
+    timeout-minutes: 30
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Collect and apply complete VOLGA snapshot
+        run: python volga_stock_extractor.py --upload
+
   validator:
     name: Run data quality validator
     runs-on: ubuntu-latest
-    needs: parsers
+    needs: [parsers, volga]
     if: |
       always() && (
         (github.event_name == 'schedule' && github.event.schedule == '0 2 * * *') ||

@@ -60,6 +60,7 @@ EXPECTED_BRANDS = {
     "Tank":     ["tank"],
     "Wey":      ["wey"],
     "GAC":      ["gac"],
+    "Volga":    ["volga"],
 }
 
 # Бренды, для которых пропускаем проверку инварианта active_in_db == rows_total.
