@@ -28,8 +28,13 @@ class Transport:
 
     def request(self, url, *, method='GET', body=None, headers=None, retry=True):
         payload = None if body is None else json.dumps(body, ensure_ascii=False).encode()
-        h = {'User-Agent': 'Mozilla/5.0', 'Accept': 'application/json, text/html',
-             'Origin': SITE, 'Referer': SITE + '/cars/'}
+        # Supabase secret keys reject browser User-Agents. Never send website
+        # Origin/Referer or website cookies to the database API.
+        database_request = bool(headers and 'apikey' in headers)
+        h = ({'User-Agent': 'volga-stock-extractor/1.1', 'Accept': 'application/json'}
+             if database_request else
+             {'User-Agent': 'Mozilla/5.0', 'Accept': 'application/json, text/html',
+              'Origin': SITE, 'Referer': SITE + '/cars/'})
         h.update(headers or {})
         if payload is not None:
             h['Content-Type'] = 'application/json'
@@ -179,10 +184,19 @@ def row(c, snapshot):
 
 class Database:
     def __init__(self, t):
-        self.t = t
-        self.url = os.environ['SUPABASE_URL'].rstrip('/') + '/rest/v1/'
-        key = os.environ['SUPABASE_SERVICE_ROLE_KEY']
-        self.headers = {'apikey':key,'Authorization':'Bearer '+key,'Prefer':'return=minimal'}
+        self.t = Transport()  # Separate cookie jar from the public website.
+        base = os.environ['SUPABASE_URL'].strip().rstrip('/')
+        parsed = urllib.parse.urlparse(base)
+        if parsed.scheme != 'https' or not parsed.hostname or not parsed.hostname.endswith('.supabase.co'):
+            raise RuntimeError('Expected HTTPS Supabase project endpoint')
+        self.url = base + '/rest/v1/'
+        key = os.environ['SUPABASE_SERVICE_ROLE_KEY'].strip()
+        if not key:
+            raise RuntimeError('Missing Supabase backend key')
+        self.headers = {'apikey':key, 'Prefer':'return=minimal'}
+        # Legacy service_role keys are JWTs; modern sb_secret keys go in apikey.
+        if key.startswith('eyJ'):
+            self.headers['Authorization'] = 'Bearer ' + key
 
     def call(self, path, method='GET', body=None, prefer=None):
         h = dict(self.headers)
