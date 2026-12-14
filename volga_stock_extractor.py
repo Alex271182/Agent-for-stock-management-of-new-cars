@@ -61,7 +61,9 @@ def discover(t):
         raise RuntimeError('TradeDealer loader not found')
     loader = t.request(loader_urls[-1])
     bundles = re.findall(r'https://[^"\s]+/main\.js', loader)
-    if not bundles or not urllib.parse.urlparse(bundles[0]).hostname.endswith('.tradedealer.ru'):
+    if not bundles or not (urllib.parse.urlparse(bundles[0]).scheme == 'https' and
+                       (urllib.parse.urlparse(bundles[0]).hostname.endswith('.tradedealer.ru') or
+                        urllib.parse.urlparse(bundles[0]).hostname == 'fecdn.tradedealer.net')):
         raise RuntimeError('Expected TradeDealer main bundle not found')
     js = t.request(bundles[0])
     for match in re.finditer(r'\{"PRODUCT_ID"\s*:', js):
